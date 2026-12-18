@@ -64,13 +64,13 @@ def rho(n):
 def split(n, out):
     if n == 1:
         return
-    if is_prime(n):
-        out.append(n)
-        return
     r = isqrt(n)
     if r * r == n:
         split(r, out)
         split(r, out)
+        return
+    if is_prime(n):
+        out.append(n)
         return
     d = rho(n)
     split(d, out)
