@@ -12,7 +12,13 @@ def is_prime(n):
     d = n - 1
     s = (d & -d).bit_length() - 1
     d >>= s
-    for a in BASES:
+    # BASES is deterministic only below 2**64. Crack-128 inputs can exceed
+    # that, so above the threshold also test the first prime bases: a few
+    # extra modular exponentiations are negligible next to Pollard-Brent,
+    # and they rule out large strong pseudoprimes being reported prime.
+    bases = BASES if n < 18446744073709551616 else BASES + (
+        3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)
+    for a in bases:
         a %= n
         if a == 0:
             continue
@@ -29,6 +35,11 @@ def is_prime(n):
 
 
 def rho(n):
+    # Brent's variant with a 256-step batched GCD: halving the number of
+    # gcd() calls versus a 128-step batch (the dominant cost once the
+    # modular multiplications are already minimal), while keeping the
+    # backtrack window small enough that a g == n overshoot stays cheap.
+    _gcd = gcd
     c = 1
     while True:
         y = 2
@@ -43,13 +54,13 @@ def rho(n):
             while k < r and g == 1:
                 ys = y
                 m = r - k
-                if m > 128:
-                    m = 128
+                if m > 256:
+                    m = 256
                 for _ in range(m):
                     y = (y * y + c) % n
                     q = q * (x - y) % n
-                g = gcd(q, n)
-                k += 128
+                g = _gcd(q, n)
+                k += 256
             r <<= 1
         if g == n:
             g = 1
